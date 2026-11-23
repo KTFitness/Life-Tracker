@@ -907,6 +907,11 @@ Notes: ${notes || "(none)"}`;
     { t: [["Refresh & Depuff", 6], ["Instant Lift", 6], ["Glow Renewal", 10]] }
   ];
   var ZIIP_ROTATION_START = "2026-10-21";
+  var HOLIDAY = null;
+  var HOLIDAY_DEFAULT = { from: "2026-11-23", to: "2026-12-06" };
+  function holidayOn(d) {
+    return !!(HOLIDAY && HOLIDAY.from && d >= HOLIDAY.from && (!HOLIDAY.to || d < HOLIDAY.to));
+  }
   var ZIIP_AWAY_DATES = ["2026-10-29", "2026-10-30", "2026-10-31"];
   var ZIIP_FIVE_START = "2026-11-04";
   var ZIIP_FIVE = [
@@ -951,17 +956,15 @@ Notes: ${notes || "(none)"}`;
   }
   function ziipPausedOn(d, ziipSettings) {
     const p = ziipSettings && ziipSettings.pause;
-    return !!(p && p.from && d >= p.from && (!p.to || d < p.to));
+    return !!(p && p.from && d >= p.from && (!p.to || d < p.to)) || holidayOn(d);
   }
   function ziipPausedDaysBefore(dateStr, startStr, ziipSettings) {
-    const p = ziipSettings && ziipSettings.pause;
-    if (!p || !p.from) return 0;
-    const a = p.from > startStr ? p.from : startStr;
-    const endExcl = p.to && p.to < dateStr ? p.to : dateStr;
-    return Math.max(0, daysBetween(a, endExcl));
+    let n = 0;
+    for (let d = startStr; d < dateStr; d = addDaysISO(d, 1)) if (ziipPausedOn(d, ziipSettings)) n++;
+    return n;
   }
   function skinExtrasForDate(d, isRetreatDay, hasAppt, ziipSettings) {
-    if (isRetreatDay) return [];
+    if (isRetreatDay || holidayOn(d)) return [];
     const out = [];
     if (hasAppt && d >= ZIIP_FIVE_START && !ZIIP_AWAY_DATES.includes(d) && !ziipPausedOn(d, ziipSettings)) out.push({ name: "4 min facial", note: "before you go out" });
     if (isDermaplaneNight(d)) out.push({ name: "Dermaplaning", note: "tonight, replaces exfoliation" });
@@ -1256,7 +1259,17 @@ Notes: ${notes || "(none)"}`;
     return { weekNum, blockIdx, dayInBlock: daysSince % 7, block: BLOCKS[blockIdx] };
   }
   var BUILT_IN_FITNESS_PUSHES = ["2026-10-14", "2026-10-29", "2026-10-30", "2026-10-31"];
+  function holidayFitnessMap(calendarDate) {
+    if (!HOLIDAY || !HOLIDAY.from || !HOLIDAY.to || calendarDate < HOLIDAY.from) return { paused: false, date: calendarDate };
+    const shift = 7 * Math.ceil(Math.max(1, daysBetween(HOLIDAY.from, HOLIDAY.to)) / 7);
+    const resume = addDaysISO(HOLIDAY.from, shift);
+    if (calendarDate < resume) return { paused: true, date: calendarDate, resume };
+    return { paused: false, date: addDaysISO(calendarDate, -shift) };
+  }
   function fitnessTrackSlot(calendarDate, fs) {
+    const hm = holidayFitnessMap(calendarDate);
+    if (hm.paused) return null;
+    calendarDate = hm.date;
     const { eff: dateStr, paused, seg, segStart, pilatesBack } = fitnessEffectiveDate(calendarDate, fs);
     if (paused) return null;
     const { dayInBlock, block } = fitnessBlockInfo(dateStr, fs);
@@ -1302,8 +1315,11 @@ Notes: ${notes || "(none)"}`;
     }
     return null;
   }
-  function computeFitnessForDate(calendarDate, fitnessSettings, fitnessOverrides) {
-    const { eff: dateStr, paused, seg } = fitnessEffectiveDate(calendarDate, fitnessSettings);
+  function computeFitnessForDate(calendarDate0, fitnessSettings, fitnessOverrides) {
+    const hm = holidayFitnessMap(calendarDate0);
+    const calendarDate = hm.date;
+    const { eff: dateStr, paused: pausedByPause, seg } = fitnessEffectiveDate(calendarDate, fitnessSettings);
+    const paused = pausedByPause || hm.paused;
     const { weekNum, blockIdx, dayInBlock, block } = fitnessBlockInfo(dateStr, fitnessSettings);
     let scheduledSession = block.days[dayInBlock];
     const shift = paused ? 0 : fitnessPushShift(fitnessTrackSlot(calendarDate, fitnessSettings), fitnessSettings);
@@ -1323,7 +1339,7 @@ Notes: ${notes || "(none)"}`;
       const cyclingBlockStartDate = addDaysISO(fitnessSettings.startDate, BLOCK_WEEKS[0] * 7);
       scheduledSession = computeIronBlock2FullBody(dateStr, cyclingBlockStartDate, shift);
     }
-    const override = fitnessOverrides && fitnessOverrides[calendarDate];
+    const override = fitnessOverrides && fitnessOverrides[calendarDate0];
     return {
       weekNum,
       blockIdx,
@@ -1449,6 +1465,7 @@ Notes: ${notes || "(none)"}`;
     return false;
   }
   function dueRecurringTasksForDate(dateISO, recurringTasks, recurringDone) {
+    if (holidayOn(dateISO)) return [];
     const done = recurringDone || {};
     if (dateISO > todayISO()) {
       return (recurringTasks || []).filter((t) => isRecurringDueOnDate(t, dateISO) && !(done[dateISO] || []).includes(t.id));
@@ -1459,6 +1476,7 @@ Notes: ${notes || "(none)"}`;
     let d = dateISO;
     for (let i = 0; i < maxLookbackDays; i++) {
       if (task.startDate && d < task.startDate) return null;
+      if (holidayOn(d)) return null;
       if (isRecurringDueOnDate(task, d)) return d;
       d = addDaysISO(d, -1);
     }
@@ -1603,7 +1621,7 @@ Notes: ${notes || "(none)"}`;
       tx.onerror = () => reject(tx.error);
     }));
   }
-  var APP_VERSION = "30 (21 Nov 2026: ZIIP resume date picker fixed)";
+  var APP_VERSION = "31 (23 Nov 2026: holiday pause for the whole app, set to 23 Nov to 6 Dec)";
   var CLEANING_GROUT_MONTHS = [2, 5, 8, 11];
   var CLEANING_NON_GROUT_MONTHS = [1, 3, 4, 6, 7, 9, 10, 12];
   var cleanNth = (dow, from, to, extra = {}) => ({ type: "nth", dow, from, to, ...extra });
@@ -1775,7 +1793,8 @@ Notes: ${notes || "(none)"}`;
     "cleaning-away",
     "cleaning-moves",
     "cleaning-jobs",
-    "cleaning-ticks"
+    "cleaning-ticks",
+    "holiday-pause"
   ];
   async function storageRead(key, attempts = 3) {
     let lastError = null;
@@ -2117,6 +2136,8 @@ Notes: ${notes || "(none)"}`;
     const [fitnessOverrides, setFitnessOverrides] = useState({});
     const [fitnessChangeLog, setFitnessChangeLog] = useState([]);
     const [ziipSettings, setZiipSettings] = useState({ startDate: "2026-08-24" });
+    const [holiday, setHoliday] = useState(HOLIDAY_DEFAULT);
+    HOLIDAY = holiday;
     const [skinPlan, setSkinPlan] = useState(WEEKLY_SKIN_DEFAULT);
     const [ledMaskDone, setLedMaskDone] = useState({});
     const [ledMaskMissed, setLedMaskMissed] = useState({});
@@ -2259,6 +2280,7 @@ Notes: ${notes || "(none)"}`;
           const fitnessOverridesR = await readOrMissing("fitness-overrides");
           const fitnessChangeLogR = await readOrMissing("fitness-change-log");
           const ziipSettingsR = await readOrMissing("ziip-settings");
+          const holidayR = await readOrMissing("holiday-pause");
           const skinPlanR = await readOrMissing("skin-plan");
           const ledMaskDoneR = await readOrMissing("led-mask-done");
           const skinPurchasesR = await readOrMissing("skin-purchases");
@@ -2288,6 +2310,7 @@ Notes: ${notes || "(none)"}`;
           setFitnessOverrides(fitnessOverridesR.found ? fitnessOverridesR.value : {});
           setFitnessChangeLog(fitnessChangeLogR.found ? fitnessChangeLogR.value : []);
           setZiipSettings(ziipSettingsR.found ? ziipSettingsR.value : { startDate: "2026-08-24" });
+          setHoliday(holidayR.found ? holidayR.value : HOLIDAY_DEFAULT);
           setSkinPlan(skinPlanR.found ? skinPlanR.value : WEEKLY_SKIN_DEFAULT);
           setLedMaskDone(ledMaskDoneR.found ? ledMaskDoneR.value : {});
           setSkinPurchases(skinPurchasesR.found ? skinPurchasesR.value : []);
@@ -2410,6 +2433,7 @@ Notes: ${notes || "(none)"}`;
       persist("iron-equipment", ironEquipment);
       persist("fitness-settings", fitnessSettings);
       persist("ziip-settings", ziipSettings);
+      persist("holiday-pause", holiday);
       persist("ziip-done", ziipDone);
       persist("am-done", amDone);
       persist("pm-done", pmDone);
@@ -2517,6 +2541,7 @@ Notes: ${notes || "(none)"}`;
     const cleaning = { done: cleaningDone, setDone: setCleaningDone, away: cleaningAway, setAway: setCleaningAway, moves: cleaningMoves, setMoves: setCleaningMoves, ticks: cleaningTicks, setTicks: setCleaningTicks, jobsCfg: cleaningJobsCfg, setJobsCfg: setCleaningJobsCfg, allTasks: cleaningBuildTasks(cleaningJobsCfg) };
     usePersist(loaded, persist, "cleaning-done", cleaningDone);
     usePersist(loaded, persist, "cleaning-away", cleaningAway);
+    usePersist(loaded, persist, "holiday-pause", holiday);
     usePersist(loaded, persist, "cleaning-moves", cleaningMoves);
     usePersist(loaded, persist, "cleaning-ticks", cleaningTicks);
     usePersist(loaded, persist, "cleaning-jobs", cleaningJobsCfg);
@@ -2734,6 +2759,8 @@ Notes: ${notes || "(none)"}`;
     ), tab === "settings" && /* @__PURE__ */ React.createElement(
       SettingsTab,
       {
+        holiday,
+        setHoliday,
         saveError,
         savingCount,
         weightLogs,
@@ -3013,7 +3040,7 @@ Notes: ${notes || "(none)"}`;
     const shiftDay = (n) => {
       setViewDate(addDaysISO(viewDate, n));
     };
-    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Card, { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px" } }, /* @__PURE__ */ React.createElement("button", { onClick: () => shiftDay(-1), style: { background: "none", border: "none", color: COLORS.green, fontSize: 18, cursor: "pointer", padding: "4px 8px" } }, "\u2039"), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14.5, fontWeight: 700, color: COLORS.ink } }, isToday ? "Today" : fmtDate(viewDate)), !isToday && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: COLORS.inkSoft } }, fmtDate(viewDate)), !isToday && /* @__PURE__ */ React.createElement("button", { onClick: () => setViewDate(today), style: { background: "none", border: "none", color: COLORS.clay, fontSize: 11, cursor: "pointer", padding: 0 } }, "back to today")), /* @__PURE__ */ React.createElement("button", { onClick: () => shiftDay(1), style: { background: "none", border: "none", color: COLORS.green, fontSize: 18, cursor: "pointer", padding: "4px 8px" } }, "\u203A")), focusItems.length > 0 && /* @__PURE__ */ React.createElement(Card, { style: { background: COLORS.claySoft, borderColor: COLORS.clay } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, fontWeight: 700, color: COLORS.clay, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 6 } }, "Focus"), focusItems.map((f) => {
+    return /* @__PURE__ */ React.createElement("div", null, holidayOn(viewDate) && /* @__PURE__ */ React.createElement(Card, { style: { borderColor: COLORS.gold, background: COLORS.claySoft } }, /* @__PURE__ */ React.createElement(Pill, { tone: "clay" }, "On holiday"), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, fontSize: 13.5, color: COLORS.ink } }, "Fitness, ZIIP, skin care, cleaning and recurring tasks are paused until ", fmtDate(HOLIDAY.to), ". Nothing will be owed when you are back.")), /* @__PURE__ */ React.createElement(Card, { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px" } }, /* @__PURE__ */ React.createElement("button", { onClick: () => shiftDay(-1), style: { background: "none", border: "none", color: COLORS.green, fontSize: 18, cursor: "pointer", padding: "4px 8px" } }, "\u2039"), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14.5, fontWeight: 700, color: COLORS.ink } }, isToday ? "Today" : fmtDate(viewDate)), !isToday && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: COLORS.inkSoft } }, fmtDate(viewDate)), !isToday && /* @__PURE__ */ React.createElement("button", { onClick: () => setViewDate(today), style: { background: "none", border: "none", color: COLORS.clay, fontSize: 11, cursor: "pointer", padding: 0 } }, "back to today")), /* @__PURE__ */ React.createElement("button", { onClick: () => shiftDay(1), style: { background: "none", border: "none", color: COLORS.green, fontSize: 18, cursor: "pointer", padding: "4px 8px" } }, "\u203A")), focusItems.length > 0 && /* @__PURE__ */ React.createElement(Card, { style: { background: COLORS.claySoft, borderColor: COLORS.clay } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, fontWeight: 700, color: COLORS.clay, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 6 } }, "Focus"), focusItems.map((f) => {
       const doneIds2 = focusDone[viewDate] || [];
       const missedIds = focusMissed[viewDate] || [];
       const isDone = doneIds2.includes(f.id);
@@ -3052,7 +3079,7 @@ Notes: ${notes || "(none)"}`;
         setApptAttended({ ...apptAttended, [viewDate]: next });
       };
       return /* @__PURE__ */ React.createElement("div", { key: t.id, style: { display: "flex", alignItems: "center", gap: 8, padding: "5px 6px", borderRadius: 6, background: attended ? "#A9D6A9" : "transparent" } }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: attended, onChange: toggleAttended, style: { accentColor: COLORS.green, width: 16, height: 16, flexShrink: 0 } }), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, fontSize: 14, color: COLORS.ink, textDecoration: attended ? "line-through" : "none", opacity: attended ? 0.75 : 1 } }, t.text));
-    })), /* @__PURE__ */ React.createElement(Card, { style: { borderColor: fitnessStatus === "done" ? COLORS.green : fitnessStatus === "missed" ? COLORS.danger : COLORS.gold, background: fitnessStatus === "done" ? "#A9D6A9" : fitnessStatus === "missed" ? "#F0A99E" : isRetreatDay ? COLORS.claySoft : COLORS.card } }, retreat ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Pill, { tone: "clay" }, "RETREAT \u2014 ", retreat.theme), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 14, lineHeight: 1.6, color: COLORS.ink } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, "Yoga:"), " ", retreat.yoga), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, "Training:"), " ", retreat.training), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, "Treatment:"), " ", retreat.treatment), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, fontStyle: "italic", color: COLORS.clay } }, retreat.skinNote))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Pill, null, "Week ", weekNum, " \u2014 ", block.name), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 15, color: COLORS.ink } }, regularSession), isOverridden && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, "Swapped from the regular schedule \u2014 change it back anytime in Fitness."), activePause && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, activePause.pending ? "Training is on a total pause \u2014 open the Fitness tab to choose how to restart." : activePause.long ? `Total pause from ${fmtDate(activePause.pause.from)} \u2014 you choose how to restart in the Fitness tab when you're back.` : `On holiday \u2014 sessions are skipped and the programme carries on as scheduled from ${fmtDate(addDaysISO(activePause.pause.to, 1))}.`), fitnessStatus === "missed" && isPushedToday && pushNextDate && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, "Pushed to ", fmtDate(pushNextDate), " \u2014 the rest of the sequence moved along with it. Tap \u2715 again to undo."), pushPrompt && pushNextDate && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, padding: 8, borderRadius: 8, border: `1px solid ${COLORS.line}`, background: COLORS.card } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.ink, marginBottom: 6 } }, "Move this session to ", fmtDate(pushNextDate), " and push the rest of the ", fitnessTrackSlot(viewDate, fitnessSettings).label, " sequence along by one session?"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(Btn, { onClick: () => {
+    })), /* @__PURE__ */ React.createElement(Card, { style: { borderColor: fitnessStatus === "done" ? COLORS.green : fitnessStatus === "missed" ? COLORS.danger : COLORS.gold, background: fitnessStatus === "done" ? "#A9D6A9" : fitnessStatus === "missed" ? "#F0A99E" : isRetreatDay ? COLORS.claySoft : COLORS.card } }, retreat ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Pill, { tone: "clay" }, "RETREAT \u2014 ", retreat.theme), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 14, lineHeight: 1.6, color: COLORS.ink } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, "Yoga:"), " ", retreat.yoga), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, "Training:"), " ", retreat.training), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, "Treatment:"), " ", retreat.treatment), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, fontStyle: "italic", color: COLORS.clay } }, retreat.skinNote))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Pill, null, "Week ", weekNum, " \u2014 ", block.name), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 15, color: COLORS.ink } }, regularSession), isOverridden && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, "Swapped from the regular schedule \u2014 change it back anytime in Fitness."), activePause && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, activePause.pending ? "Training is on a total pause \u2014 open the Fitness tab to choose how to restart." : activePause.long ? `Total pause from ${fmtDate(activePause.pause.from)} \u2014 you choose how to restart in the Fitness tab when you're back.` : `On holiday \u2014 sessions are skipped and the programme carries on as scheduled from ${fmtDate(addDaysISO(activePause.pause.to, 1))}.`), !activePause && holidayOn(viewDate) && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, "On holiday: the programme holds its place and carries on from this point after the holiday."), fitnessStatus === "missed" && isPushedToday && pushNextDate && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 11.5, color: COLORS.clay } }, "Pushed to ", fmtDate(pushNextDate), " \u2014 the rest of the sequence moved along with it. Tap \u2715 again to undo."), pushPrompt && pushNextDate && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, padding: 8, borderRadius: 8, border: `1px solid ${COLORS.line}`, background: COLORS.card } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.ink, marginBottom: 6 } }, "Move this session to ", fmtDate(pushNextDate), " and push the rest of the ", fitnessTrackSlot(viewDate, fitnessSettings).label, " sequence along by one session?"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(Btn, { onClick: () => {
       logFitnessStatus("missed");
       setPushed(true);
       setPushPrompt(false);
@@ -3075,7 +3102,7 @@ Notes: ${notes || "(none)"}`;
         style: { background: "none", border: "none", cursor: "pointer", color: fitnessStatus === "missed" ? COLORS.danger : COLORS.inkSoft, fontSize: fitnessStatus === "missed" ? 22 : 18, fontWeight: 900, padding: "0 2px", lineHeight: 1 }
       },
       "\u2715"
-    ))))), /* @__PURE__ */ React.createElement(Card, { style: { borderColor: skinStatusToday === "done" ? COLORS.green : skinStatusToday === "missed" ? COLORS.danger : COLORS.line, background: skinStatusToday === "done" ? "#A9D6A9" : skinStatusToday === "missed" ? "#F0A99E" : COLORS.card } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(SectionTitle, null, "Skin")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 4, flexShrink: 0 } }, /* @__PURE__ */ React.createElement(
+    ))))), holidayOn(viewDate) ? /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, null, "Skin"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.inkSoft } }, "Paused for your holiday.")) : /* @__PURE__ */ React.createElement(Card, { style: { borderColor: skinStatusToday === "done" ? COLORS.green : skinStatusToday === "missed" ? COLORS.danger : COLORS.line, background: skinStatusToday === "done" ? "#A9D6A9" : skinStatusToday === "missed" ? "#F0A99E" : COLORS.card } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(SectionTitle, null, "Skin")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 4, flexShrink: 0 } }, /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: () => setSkinStatus("done"),
@@ -3507,6 +3534,9 @@ Notes: ${notes || "(none)"}`;
   function CleaningTab({ today, cleaning }) {
     const { done, setDone, ticks, setTicks } = cleaning;
     const [openMap, setOpenMap] = useState({});
+    if (holidayOn(today)) {
+      return /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, null, "Cleaning"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.inkSoft } }, "Paused for your holiday until ", fmtDate(HOLIDAY.to), ". The lists come back then, and nothing is owed from while you were away."));
+    }
     const groups = cleaningLists(cleaning.allTasks, today, ticks, done);
     const isOpen = (g, i) => openMap[g.label] !== void 0 ? openMap[g.label] : i < 2;
     const toggleJob = (item) => {
@@ -4210,6 +4240,9 @@ Notes: ${notes || "(none)"}`;
       setNewStepLabel("");
     };
     const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+    if (holidayOn(today)) {
+      return /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, null, "Skin"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.inkSoft } }, "Skin care is paused for your holiday until ", fmtDate(HOLIDAY.to), ". The routine and ZIIP rotation pick up again then, and nothing is owed from while you were away."));
+    }
     return /* @__PURE__ */ React.createElement("div", null, retreat && /* @__PURE__ */ React.createElement(Card, { style: { borderColor: COLORS.gold, background: COLORS.claySoft } }, /* @__PURE__ */ React.createElement(Pill, { tone: "clay" }, "Post-sun recovery week"), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, fontSize: 13.5, color: COLORS.ink } }, retreat.skinNote), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4, fontSize: 12.5, color: COLORS.clay } }, "No at-home actives (retinol/exfoliants/Vit C) this week \u2014 hydrating serum + moisturiser AM and PM is enough. Normal weekly rotation resumes after.")), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: `Day ${ziipDayIdx + 1} of ${ziipPlanLength}` }, "ZIIP Halo \u2014 ", ziipPlanName), today < ZIIP_ROTATION_START ? /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12.5, color: COLORS.inkSoft } }, "Plan start date: "), /* @__PURE__ */ React.createElement(Input, { type: "date", value: ziipSettings.startDate, onChange: (e) => setZiipSettings({ ...ziipSettings, startDate: e.target.value }), style: { marginLeft: 4 } })) : /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 12.5, color: COLORS.inkSoft } }, today >= ZIIP_FIVE_START ? `Started ${fmtDate(ZIIP_FIVE_START)} and repeats every ${ZIIP_FIVE.length} days.` : `Started ${fmtDate(ZIIP_ROTATION_START)} and repeats every ${ZIIP_ROTATION.length} days.`), (() => {
       const pz = ziipSettings.pause;
       const pausedNow = ziipPausedOn(today, ziipSettings);
@@ -5677,6 +5710,8 @@ ${body}}`;
     )), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Copies Planned, Actual, and your notes as plain text \u2014 paste it into a chat with Claude for a look at how the day actually went." }, "Share for review"), /* @__PURE__ */ React.createElement(Btn, { onClick: copySummary }, "Copy day's schedule"), copyMsg && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.green, marginTop: 8 } }, copyMsg)));
   }
   function SettingsTab({
+    holiday,
+    setHoliday,
     saveError,
     savingCount,
     weightLogs,
@@ -5711,6 +5746,9 @@ ${body}}`;
     const [fitbitResult, setFitbitResult] = useState("");
     const [fitbitError, setFitbitError] = useState("");
     const [restoreMessage, setRestoreMessage] = useState("");
+    const [holFrom, setHolFrom] = useState(todayISO());
+    const [holBack, setHolBack] = useState("");
+    const holActive = !!(holiday && holiday.from && (!holiday.to || todayISO() < holiday.to));
     const importFitbitWeightFiles = async (fileList) => {
       setFitbitImporting(true);
       setFitbitError("");
@@ -5875,7 +5913,10 @@ ${body}}`;
     const toggleTabHidden = (name) => {
       setHiddenTabs(hiddenTabs.includes(name) ? hiddenTabs.filter((t) => t !== name) : [...hiddenTabs, name]);
     };
-    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Which build of the tracker is running, and whether your latest changes have saved. A save failure still shows a red banner on every page." }, "App status"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.ink } }, "Version ", APP_VERSION), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, fontSize: 13, fontWeight: 600, color: saveError ? COLORS.danger : savingCount > 0 ? COLORS.clay : COLORS.green } }, saveError ? "\u26A0 A change still needs to be saved" : savingCount > 0 ? "\u23F3 Saving, wait for this to say saved before closing" : "\u2713 All changes saved")), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Fitness and Skin sit at the end of the tab bar. Untick one to hide it \u2014 you can still open it from here, and the Glance and Week tabs carry on showing both." }, "Tabs"), [["fitness", "Fitness"], ["skin", "Skin"]].map(([key, label]) => /* @__PURE__ */ React.createElement("div", { key, style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 0" } }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: !hiddenTabs.includes(key), onChange: () => toggleTabHidden(key), style: { accentColor: COLORS.green, width: 16, height: 16 } }), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, fontSize: 14, color: COLORS.ink } }, "Show ", label, " tab"), /* @__PURE__ */ React.createElement("button", { onClick: () => setTab(key), style: { background: "none", border: "none", color: COLORS.green, cursor: "pointer", fontSize: 12.5, fontWeight: 600 } }, "open ", label, " \u2192")))), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "A full snapshot of everything the tracker stores, downloaded as one JSON file \u2014 or bring one back in. Importing merges rather than overwrites: weight logs are filled in field-by-field like the RENPHO/Fitbit importers below, and everything else is replaced with the backup's version." }, "Backup"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(Btn, { onClick: exportBackup }, "\u2B07 Export backup"), /* @__PURE__ */ React.createElement("label", { style: { background: "none", border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: "8px 14px", fontSize: 13.5, fontWeight: 600, color: COLORS.ink, cursor: "pointer", fontFamily: "inherit" } }, "\u2B06 Import backup", /* @__PURE__ */ React.createElement("input", { type: "file", accept: "application/json", style: { display: "none" }, onChange: (e) => {
+    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Pauses fitness, ZIIP, skin care, cleaning and recurring tasks together. Nothing is owed or rolled over from while you are away, and the fitness and ZIIP sequences hold their place." }, "Holiday pause"), holActive ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.ink, marginBottom: 8 } }, "Paused from ", fmtDate(holiday.from), holiday.to ? `, back on ${fmtDate(holiday.to)}` : " until you end it", "."), /* @__PURE__ */ React.createElement(Btn, { tone: "ghost", onClick: () => setHoliday(null) }, "End the holiday pause now")) : /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12.5, color: COLORS.inkSoft } }, "First day away"), /* @__PURE__ */ React.createElement(Input, { type: "date", value: holFrom, onChange: (e) => setHolFrom(e.target.value), style: { width: 150 } }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12.5, color: COLORS.inkSoft } }, "First day back"), /* @__PURE__ */ React.createElement(Input, { type: "date", value: holBack, onChange: (e) => setHolBack(e.target.value), style: { width: 150 } })), /* @__PURE__ */ React.createElement(Btn, { disabled: !holFrom || !holBack || holBack <= holFrom, onClick: () => {
+      setHoliday({ from: holFrom, to: holBack });
+      setHolBack("");
+    } }, "Pause everything"))), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Which build of the tracker is running, and whether your latest changes have saved. A save failure still shows a red banner on every page." }, "App status"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.ink } }, "Version ", APP_VERSION), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, fontSize: 13, fontWeight: 600, color: saveError ? COLORS.danger : savingCount > 0 ? COLORS.clay : COLORS.green } }, saveError ? "\u26A0 A change still needs to be saved" : savingCount > 0 ? "\u23F3 Saving, wait for this to say saved before closing" : "\u2713 All changes saved")), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Fitness and Skin sit at the end of the tab bar. Untick one to hide it \u2014 you can still open it from here, and the Glance and Week tabs carry on showing both." }, "Tabs"), [["fitness", "Fitness"], ["skin", "Skin"]].map(([key, label]) => /* @__PURE__ */ React.createElement("div", { key, style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 0" } }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: !hiddenTabs.includes(key), onChange: () => toggleTabHidden(key), style: { accentColor: COLORS.green, width: 16, height: 16 } }), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, fontSize: 14, color: COLORS.ink } }, "Show ", label, " tab"), /* @__PURE__ */ React.createElement("button", { onClick: () => setTab(key), style: { background: "none", border: "none", color: COLORS.green, cursor: "pointer", fontSize: 12.5, fontWeight: 600 } }, "open ", label, " \u2192")))), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "A full snapshot of everything the tracker stores, downloaded as one JSON file \u2014 or bring one back in. Importing merges rather than overwrites: weight logs are filled in field-by-field like the RENPHO/Fitbit importers below, and everything else is replaced with the backup's version." }, "Backup"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(Btn, { onClick: exportBackup }, "\u2B07 Export backup"), /* @__PURE__ */ React.createElement("label", { style: { background: "none", border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: "8px 14px", fontSize: 13.5, fontWeight: 600, color: COLORS.ink, cursor: "pointer", fontFamily: "inherit" } }, "\u2B06 Import backup", /* @__PURE__ */ React.createElement("input", { type: "file", accept: "application/json", style: { display: "none" }, onChange: (e) => {
       if (e.target.files[0]) importBackup(e.target.files[0]);
     } })), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, backupAgoLabel(lastBackupAt))), importMessage && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, fontSize: 13, color: COLORS.green, fontWeight: 600 } }, importMessage)), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "RENPHO app \u2192 Trends \u2192 History icon \u2192 Select Data \u2192 Select all \u2192 export as CSV. This is real text data, unlike RENPHO's PDF/JPEG report shares \u2014 much more reliable. Adds new days, and fills in any blank fields on existing days (e.g. adding RENPHO's muscle/bone/protein/water detail to a day that only has a Fitbit weight) \u2014 it never changes a value that's already there." }, "Import RENPHO CSV history"), /* @__PURE__ */ React.createElement("label", { style: { display: "inline-block", background: COLORS.green, color: "#fff", borderRadius: 8, padding: "8px 14px", fontSize: 13.5, fontWeight: 600, cursor: "pointer" } }, renphoImporting ? "Importing\u2026" : "Choose RENPHO CSV", /* @__PURE__ */ React.createElement(
       "input",
