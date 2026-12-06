@@ -1622,7 +1622,7 @@ Notes: ${notes || "(none)"}`;
       tx.onerror = () => reject(tx.error);
     }));
   }
-  var APP_VERSION = "33 (4 Dec 2026: no roll-over date on to-dos, recipes ordered by calories, Travel ideas pool section)";
+  var APP_VERSION = "34 (7 Dec 2026: Soups, Salads and Breads recipe categories with auto-sort)";
   var CLEANING_GROUT_MONTHS = [2, 5, 8, 11];
   var CLEANING_NON_GROUT_MONTHS = [1, 3, 4, 6, 7, 9, 10, 12];
   var cleanNth = (dow, from, to, extra = {}) => ({ type: "nth", dow, from, to, ...extra });
@@ -4396,8 +4396,18 @@ Notes: ${notes || "(none)"}`;
     { key: "breakfast", label: "Breakfast" },
     { key: "lunch", label: "Lunch" },
     { key: "dinner", label: "Dinner" },
-    { key: "snack", label: "Snack" }
+    { key: "snack", label: "Snack" },
+    { key: "soup", label: "Soups" },
+    { key: "salad", label: "Salads" },
+    { key: "bread", label: "Breads" }
   ];
+  var guessRecipeCategory = (name) => {
+    const n = (name || "").toLowerCase();
+    if (/\bsoup\b|\bbroth\b|\bchowder\b|\bbisque\b/.test(n)) return "soup";
+    if (/\bsalad\b|\bslaw\b/.test(n)) return "salad";
+    if (/\bbagels?\b|\bflatbread\b|\bbread\b|\bloaf\b|\bfocaccia\b|cinnamon roll/.test(n)) return "bread";
+    return null;
+  };
   function getSlotItems(dayEntry, slot) {
     if (!dayEntry) return [];
     if (dayEntry[slot + "Items"]) return dayEntry[slot + "Items"];
@@ -4730,6 +4740,19 @@ Notes: ${notes || "(none)"}`;
     };
     const removeRecipe = (id) => setRecipes(recipes.filter((r) => r.id !== id));
     const toggleRecipeType = (id) => setRecipes(recipes.map((r) => r.id === id ? { ...r, type: r.type === "item" ? "recipe" : "item" } : r));
+    const [sortPreview, setSortPreview] = useState(null);
+    const previewAutoSort = () => {
+      const moves = recipes.filter((r) => r.type !== "item").map((r) => ({ id: r.id, name: r.name, from: r.mealType || "", to: guessRecipeCategory(r.name) })).filter((m) => m.to && m.to !== m.from);
+      setSortPreview(moves);
+    };
+    const applyAutoSort = () => {
+      const map = {};
+      (sortPreview || []).forEach((m) => {
+        map[m.id] = m.to;
+      });
+      setRecipes(recipes.map((r) => map[r.id] ? { ...r, mealType: map[r.id] } : r));
+      setSortPreview(null);
+    };
     const setRecipeMealType = (id, mealType) => setRecipes(recipes.map((r) => r.id === id ? { ...r, mealType: mealType || void 0 } : r));
     const renderRecipeRow = (r) => {
       const open = openRecipeId === r.id;
@@ -5085,7 +5108,7 @@ ${body}}`;
         placeholder: "Search recipes by name or ingredient...",
         style: { width: "100%", marginBottom: 8 }
       }
-    ), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12.5, color: COLORS.inkSoft } }, "Order by"), /* @__PURE__ */ React.createElement(Select, { value: recipeSort, onChange: (e) => setRecipeSort(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "name" }, "Name, grouped by meal type"), /* @__PURE__ */ React.createElement("option", { value: "calAsc" }, "Calories, lowest first"), /* @__PURE__ */ React.createElement("option", { value: "calDesc" }, "Calories, highest first"))), !showAddRecipe || newRecipeType !== "recipe" ? /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 10 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => {
+    ), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12.5, color: COLORS.inkSoft } }, "Order by"), /* @__PURE__ */ React.createElement(Select, { value: recipeSort, onChange: (e) => setRecipeSort(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "name" }, "Name, grouped by meal type"), /* @__PURE__ */ React.createElement("option", { value: "calAsc" }, "Calories, lowest first"), /* @__PURE__ */ React.createElement("option", { value: "calDesc" }, "Calories, highest first")), /* @__PURE__ */ React.createElement("button", { onClick: previewAutoSort, style: { background: "none", border: "none", color: COLORS.green, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: 0 } }, "Auto-sort soups, salads, breads")), sortPreview && /* @__PURE__ */ React.createElement("div", { style: { border: `1px solid ${COLORS.gold}`, borderRadius: 8, padding: 10, marginBottom: 12, fontSize: 12.5 } }, sortPreview.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: COLORS.inkSoft } }, "Nothing to move. Every obvious soup, salad and bread is already in its category.") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, marginBottom: 6 } }, sortPreview.length, " recipes would move (this replaces their current Breakfast/Lunch/Dinner/Snack label):"), /* @__PURE__ */ React.createElement("div", { style: { maxHeight: 220, overflowY: "auto", marginBottom: 8 } }, sortPreview.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.id, style: { padding: "2px 0" } }, m.name, " ", /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft } }, "(", m.from ? MEAL_TYPES.find((t) => t.key === m.from)?.label : "Unsorted", " to ", MEAL_TYPES.find((t) => t.key === m.to).label, ")")))), /* @__PURE__ */ React.createElement("button", { onClick: applyAutoSort, style: { background: COLORS.green, color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer", marginRight: 8 } }, "Move them")), /* @__PURE__ */ React.createElement("button", { onClick: () => setSortPreview(null), style: { background: "none", border: "none", color: COLORS.slate, fontSize: 12.5, cursor: "pointer" } }, sortPreview.length === 0 ? "Close" : "Cancel")), !showAddRecipe || newRecipeType !== "recipe" ? /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 10 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => {
       setNewRecipeType("recipe");
       setShowAddRecipe(true);
     }, style: { background: "none", border: "none", color: COLORS.green, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: 0 } }, "+ add recipe manually")) : addForm, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: COLORS.inkSoft, marginBottom: 4 } }, "Or paste a recipe to parse automatically"), /* @__PURE__ */ React.createElement(
