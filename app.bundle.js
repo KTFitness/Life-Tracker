@@ -1622,7 +1622,7 @@ Notes: ${notes || "(none)"}`;
       tx.onerror = () => reject(tx.error);
     }));
   }
-  var APP_VERSION = "37 (7 Dec 2026: serving size on items, with fill-in for known ones)";
+  var APP_VERSION = "38 (7 Dec 2026: paste one or more items at once, serving size line)";
   var CLEANING_GROUT_MONTHS = [2, 5, 8, 11];
   var CLEANING_NON_GROUT_MONTHS = [1, 3, 4, 6, 7, 9, 10, 12];
   var cleanNth = (dow, from, to, extra = {}) => ({ type: "nth", dow, from, to, ...extra });
@@ -4670,14 +4670,15 @@ Notes: ${notes || "(none)"}`;
       setEditRecipeId(null);
     };
     const cancelEditRecipe = () => setEditRecipeId(null);
-    const parsePastedRecipe = () => {
-      if (!pasteText.trim()) return;
-      const rawLines = pasteText.split("\n").map((l) => l.trim()).filter(Boolean);
+    const buildRecipeFromText = (text, type, idSuffix) => {
+      if (!text.trim()) return null;
+      const rawLines = text.split("\n").map((l) => l.trim()).filter(Boolean);
       const name = rawLines[0] || "Untitled recipe";
       const stripBullet = (l) => l.replace(/^[•\-*▪◦]\s*/, "").trim();
       const ingredients = [];
       const instructionLines = [];
       let servingsFromText = null;
+      let servingSizeFromText = "";
       const macros = {};
       let section = "ingredients";
       let sawIngredientsHeader = false;
@@ -4706,6 +4707,11 @@ Notes: ${notes || "(none)"}`;
         const servesMatch = line.match(/^serves:?\s*(\d+)/i);
         if (servesMatch) {
           servingsFromText = parseInt(servesMatch[1], 10);
+          continue;
+        }
+        const sizeMatch = line.match(/^serving size:?\s*(.+)$/i);
+        if (sizeMatch) {
+          servingSizeFromText = sizeMatch[1].trim();
           continue;
         }
         if (/kcal/i.test(line)) {
@@ -4744,16 +4750,32 @@ Notes: ${notes || "(none)"}`;
           instructionLines.push(line);
         }
       }
-      const recipe = { id: "recipe-" + Date.now(), type: "recipe", name, ingredients, instructions: instructionLines.join(" ") };
+      const recipe = { id: "recipe-" + Date.now() + (idSuffix ? "-" + idSuffix : ""), type, name, ingredients, instructions: instructionLines.join(" ") };
       if (servingsFromText) recipe.servings = servingsFromText;
+      if (servingSizeFromText) recipe.servingSize = servingSizeFromText;
       if (macros.calories !== void 0) recipe.calories = clampMacroValue("calories", macros.calories);
       if (macros.protein !== void 0) recipe.protein = clampMacroValue("protein", macros.protein);
       if (macros.carbs !== void 0) recipe.carbs = clampMacroValue("carbs", macros.carbs);
       if (macros.fat !== void 0) recipe.fat = clampMacroValue("fat", macros.fat);
       if (macros.fiber !== void 0) recipe.fiber = clampMacroValue("fiber", macros.fiber);
       if (macros.calcium !== void 0) recipe.calcium = clampMacroValue("calcium", macros.calcium);
+      return recipe;
+    };
+    const parsePastedRecipe = () => {
+      const recipe = buildRecipeFromText(pasteText, "recipe", 0);
+      if (!recipe) return;
       setRecipes([...recipes, recipe]);
       setPasteText("");
+    };
+    const [itemPasteText, setItemPasteText] = useState("");
+    const [itemPasteMsg, setItemPasteMsg] = useState("");
+    const parsePastedItems = () => {
+      const blocks = itemPasteText.split(/\n\s*\n/).filter((b) => b.trim());
+      const made = blocks.map((b, i) => buildRecipeFromText(b, "item", i + 1)).filter(Boolean);
+      if (made.length === 0) return;
+      setRecipes([...recipes, ...made]);
+      setItemPasteText("");
+      setItemPasteMsg(`Added ${made.length} item${made.length === 1 ? "" : "s"}: ${made.map((m) => m.name).join("; ")}`);
     };
     const removeRecipe = (id) => setRecipes(recipes.filter((r) => r.id !== id));
     const toggleRecipeType = (id) => setRecipes(recipes.map((r) => r.id === id ? { ...r, type: r.type === "item" ? "recipe" : "item" } : r));
@@ -5164,7 +5186,18 @@ ${body}}`;
     ), bulkRecipeChoice !== "__custom__" && /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 3 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: COLORS.inkSoft } }, "\xD7"), /* @__PURE__ */ React.createElement(Input, { type: "number", min: "0.1", step: "0.5", value: bulkServings, onChange: (e) => setBulkServings(parseFloat(e.target.value) || 1), style: { width: 55 } }))), bulkRecipeChoice !== "__custom__" && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.ink, marginBottom: 8 } }, "Selected: ", /* @__PURE__ */ React.createElement("b", null, (recipes.find((r) => r.id === bulkRecipeChoice) || {}).name), /* @__PURE__ */ React.createElement("button", { onClick: () => setBulkRecipeChoice("__custom__"), style: { marginLeft: 8, background: "none", border: "none", color: COLORS.danger, cursor: "pointer", fontSize: 12 } }, "clear")), /* @__PURE__ */ React.createElement(Input, { placeholder: "\u2026or type something custom", value: bulkRecipeChoice === "__custom__" ? bulkCustomText : "", onChange: (e) => {
       setBulkRecipeChoice("__custom__");
       setBulkCustomText(e.target.value);
-    }, style: { width: "100%", marginBottom: 8 } }), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, "Starting"), /* @__PURE__ */ React.createElement(Input, { type: "date", value: bulkStartDate, onChange: (e) => setBulkStartDate(e.target.value) }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, "for"), /* @__PURE__ */ React.createElement(Input, { type: "number", min: "1", value: bulkDays, onChange: (e) => setBulkDays(e.target.value), style: { width: 60 } }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, "day(s)"), /* @__PURE__ */ React.createElement(Btn, { onClick: applyBulkMealFill }, "Set")), bulkMessage && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.green, fontWeight: 600 } }, "\u2713 ", bulkMessage), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: COLORS.inkSoft, marginTop: 6 } }, "This overwrites that slot on the selected days if something's already there."))), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(CollapseHeader, { collapsed: isCollapsed("items"), onToggle: () => toggleSection("items") }, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Single ingredients \u2014 chicken thigh, cherry tomatoes, avocado, etc. Add these to a meal slot on their own, or combine several into a recipe below." }, "Individual items")), !isCollapsed("items") && /* @__PURE__ */ React.createElement(React.Fragment, null, recipes.filter((r) => r.type === "item").length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.inkSoft, marginBottom: 10 } }, "No individual items yet.") : [...recipes].filter((r) => r.type === "item").sort(recipeCompare).map(renderRecipeRow), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("button", { onClick: previewServingSizes, style: { background: "none", border: "none", color: COLORS.green, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: 0 } }, "Fill in known serving sizes")), sizePreview && /* @__PURE__ */ React.createElement("div", { style: { border: `1px solid ${COLORS.gold}`, borderRadius: 8, padding: 10, marginBottom: 12, fontSize: 12.5 } }, sizePreview.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: COLORS.inkSoft } }, "Nothing to fill in. Every item I have a size for already has one.") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, marginBottom: 6 } }, sizePreview.length, " items would get a serving size:"), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, sizePreview.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.id, style: { padding: "2px 0" } }, m.name, " ", /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft } }, "to ", m.size)))), /* @__PURE__ */ React.createElement("button", { onClick: applyServingSizes, style: { background: COLORS.green, color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer", marginRight: 8 } }, "Apply")), /* @__PURE__ */ React.createElement("button", { onClick: () => setSizePreview(null), style: { background: "none", border: "none", color: COLORS.slate, fontSize: 12.5, cursor: "pointer" } }, sizePreview.length === 0 ? "Close" : "Cancel")), showAddRecipe && newRecipeType === "item" ? addForm : /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginTop: 10 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => {
+    }, style: { width: "100%", marginBottom: 8 } }), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, "Starting"), /* @__PURE__ */ React.createElement(Input, { type: "date", value: bulkStartDate, onChange: (e) => setBulkStartDate(e.target.value) }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, "for"), /* @__PURE__ */ React.createElement(Input, { type: "number", min: "1", value: bulkDays, onChange: (e) => setBulkDays(e.target.value), style: { width: 60 } }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: COLORS.inkSoft } }, "day(s)"), /* @__PURE__ */ React.createElement(Btn, { onClick: applyBulkMealFill }, "Set")), bulkMessage && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.green, fontWeight: 600 } }, "\u2713 ", bulkMessage), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: COLORS.inkSoft, marginTop: 6 } }, "This overwrites that slot on the selected days if something's already there."))), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(CollapseHeader, { collapsed: isCollapsed("items"), onToggle: () => toggleSection("items") }, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Single ingredients \u2014 chicken thigh, cherry tomatoes, avocado, etc. Add these to a meal slot on their own, or combine several into a recipe below." }, "Individual items")), !isCollapsed("items") && /* @__PURE__ */ React.createElement(React.Fragment, null, recipes.filter((r) => r.type === "item").length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.inkSoft, marginBottom: 10 } }, "No individual items yet.") : [...recipes].filter((r) => r.type === "item").sort(recipeCompare).map(renderRecipeRow), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("button", { onClick: previewServingSizes, style: { background: "none", border: "none", color: COLORS.green, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: 0 } }, "Fill in known serving sizes")), sizePreview && /* @__PURE__ */ React.createElement("div", { style: { border: `1px solid ${COLORS.gold}`, borderRadius: 8, padding: 10, marginBottom: 12, fontSize: 12.5 } }, sizePreview.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: COLORS.inkSoft } }, "Nothing to fill in. Every item I have a size for already has one.") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, marginBottom: 6 } }, sizePreview.length, " items would get a serving size:"), /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, sizePreview.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.id, style: { padding: "2px 0" } }, m.name, " ", /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft } }, "to ", m.size)))), /* @__PURE__ */ React.createElement("button", { onClick: applyServingSizes, style: { background: COLORS.green, color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer", marginRight: 8 } }, "Apply")), /* @__PURE__ */ React.createElement("button", { onClick: () => setSizePreview(null), style: { background: "none", border: "none", color: COLORS.slate, fontSize: 12.5, cursor: "pointer" } }, sizePreview.length === 0 ? "Close" : "Cancel")), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 6, marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: COLORS.inkSoft, marginBottom: 4 } }, "Or paste one or more items. Put a blank line between items. Optional lines: Serves 1, Serving size: 200 g, Macros: 302 kcal | 61g protein | 0g carbs | 6.3g fat"), /* @__PURE__ */ React.createElement(
+      "textarea",
+      {
+        value: itemPasteText,
+        onChange: (e) => {
+          setItemPasteText(e.target.value);
+          setItemPasteMsg("");
+        },
+        placeholder: "Chicken breast, grilled, skinless (200 g cooked weight)\nServes 1\nServing size: 200 g cooked\nMacros: 302 kcal | 61g protein | 0g carbs | 6.3g fat",
+        style: { width: "100%", minHeight: 90, border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: 8, fontSize: 13, fontFamily: "inherit", marginBottom: 8 }
+      }
+    ), /* @__PURE__ */ React.createElement(Btn, { tone: "ghost", onClick: parsePastedItems }, "Parse & add items"), itemPasteMsg && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.green, fontWeight: 600, marginTop: 6 } }, "\u2713 ", itemPasteMsg)), showAddRecipe && newRecipeType === "item" ? addForm : /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginTop: 10 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => {
       setNewRecipeType("item");
       setShowAddRecipe(true);
     }, style: { background: "none", border: "none", color: COLORS.green, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: 0 } }, "+ add individual item")))), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(CollapseHeader, { collapsed: isCollapsed("recipes"), onToggle: () => toggleSection("recipes") }, /* @__PURE__ */ React.createElement(SectionTitle, { sub: "Add manually, or paste a recipe \u2014 name on the first line, then ingredients (either '2 cup flour' or 'Flour \u2013 2 cups', bulleted or not, with an optional Serves line and Ingredients/Method headers), then instructions. A 'Macros: 269 kcal | 30g protein | ...' summary line anywhere fills in the nutrition fields too." }, "Recipes")), !isCollapsed("recipes") && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
