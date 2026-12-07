@@ -1622,7 +1622,7 @@ Notes: ${notes || "(none)"}`;
       tx.onerror = () => reject(tx.error);
     }));
   }
-  var APP_VERSION = "40 (7 Dec 2026: apply label and weight updates button for items)";
+  var APP_VERSION = "41 (7 Dec 2026: salmon added to the label and weight updates button)";
   var CLEANING_GROUT_MONTHS = [2, 5, 8, 11];
   var CLEANING_NON_GROUT_MONTHS = [1, 3, 4, 6, 7, 9, 10, 12];
   var cleanNth = (dow, from, to, extra = {}) => ({ type: "nth", dow, from, to, ...extra });
@@ -4423,6 +4423,8 @@ Notes: ${notes || "(none)"}`;
     servings: 1
   });
   var ITEM_UPDATES = [
+    mk("Salmon", "100 g, cooked farmed Atlantic", 206, 22.1, 0, 12.4, void 0, [{ name: "salmon, cooked, farmed Atlantic", qty: 100, unit: "g" }]),
+    mk("Salmon", "100 g, cooked farmed Atlantic", 206, 22.1, 0, 12.4, void 0, [{ name: "salmon, cooked, farmed Atlantic", qty: 100, unit: "g" }]),
     mk("Avocado", "100 g", 160, 2, 8.5, 14.7, void 0, [{ name: "avocado", qty: 100, unit: "g" }]),
     mk("Blueberries", "74 g, 1/2 cup", 42, 0.5, 10.7, 0.2, void 0, [{ name: "blueberries", qty: 0.5, unit: "cup" }]),
     mk("Edamame", "78 g, 1/2 cup", 95, 8.5, 7, 3.5, void 0, [{ name: "edamame, frozen, shelled", qty: 0.5, unit: "cup" }]),
