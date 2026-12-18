@@ -1817,7 +1817,8 @@ Notes: ${notes || "(none)"}`;
     "cleaning-ticks",
     "holiday-pause",
     "ruby-log",
-    "ruby-equipment"
+    "ruby-equipment",
+    "ruby-weights"
   ];
   async function storageRead(key, attempts = 3) {
     let lastError = null;
@@ -2193,6 +2194,7 @@ Notes: ${notes || "(none)"}`;
     const [hiddenTabs, setHiddenTabs] = useState([]);
     const [rubyLog, setRubyLog] = useState({});
     const [rubyEquip, setRubyEquip] = useState({});
+    const [rubyWeights, setRubyWeights] = useState([]);
     const [cleaningDone, setCleaningDone] = useState({});
     const [cleaningAway, setCleaningAway] = useState(CLEANING_DEFAULT_AWAY);
     const [cleaningMoves, setCleaningMoves] = useState([]);
@@ -2282,6 +2284,7 @@ Notes: ${notes || "(none)"}`;
           const hiddenTabsR = await readOrMissing("hidden-tabs");
           const rubyLogR = await readOrMissing("ruby-log");
           const rubyEquipR = await readOrMissing("ruby-equipment");
+          const rubyWeightsR = await readOrMissing("ruby-weights");
           const cleaningDoneR = await readOrMissing("cleaning-done");
           const cleaningAwayR = await readOrMissing("cleaning-away");
           const cleaningMovesR = await readOrMissing("cleaning-moves");
@@ -2360,6 +2363,7 @@ Notes: ${notes || "(none)"}`;
           setPoolNotes(poolNotesR.found && poolNotesR.value ? poolNotesR.value : {});
           setHiddenTabs(hiddenTabsR.found && Array.isArray(hiddenTabsR.value) ? hiddenTabsR.value : []);
           setRubyLog(rubyLogR.found && rubyLogR.value && typeof rubyLogR.value === "object" ? rubyLogR.value : {});
+          setRubyWeights(rubyWeightsR.found && Array.isArray(rubyWeightsR.value) ? rubyWeightsR.value : []);
           setRubyEquip(rubyEquipR.found && rubyEquipR.value && typeof rubyEquipR.value === "object" ? rubyEquipR.value : {});
           setCleaningDone(cleaningDoneR.found && cleaningDoneR.value && typeof cleaningDoneR.value === "object" ? cleaningDoneR.value : {});
           setCleaningAway(cleaningAwayR.found && Array.isArray(cleaningAwayR.value) ? JSON.stringify(cleaningAwayR.value) === JSON.stringify(CLEANING_OLD_DEFAULT_AWAY) ? CLEANING_DEFAULT_AWAY : cleaningAwayR.value : CLEANING_DEFAULT_AWAY);
@@ -2469,6 +2473,7 @@ Notes: ${notes || "(none)"}`;
       persist("ziip-done", ziipDone);
       persist("ruby-log", rubyLog);
       persist("ruby-equipment", rubyEquip);
+      persist("ruby-weights", rubyWeights);
       persist("am-done", amDone);
       persist("pm-done", pmDone);
       if (todos) persist("todos", todos);
@@ -2576,6 +2581,7 @@ Notes: ${notes || "(none)"}`;
     usePersist(loaded, persist, "hidden-tabs", hiddenTabs);
     usePersist(loaded, persist, "ruby-log", rubyLog);
     usePersist(loaded, persist, "ruby-equipment", rubyEquip);
+    usePersist(loaded, persist, "ruby-weights", rubyWeights);
     const cleaning = { done: cleaningDone, setDone: setCleaningDone, away: cleaningAway, setAway: setCleaningAway, moves: cleaningMoves, setMoves: setCleaningMoves, ticks: cleaningTicks, setTicks: setCleaningTicks, jobsCfg: cleaningJobsCfg, setJobsCfg: setCleaningJobsCfg, allTasks: cleaningBuildTasks(cleaningJobsCfg) };
     usePersist(loaded, persist, "cleaning-done", cleaningDone);
     usePersist(loaded, persist, "cleaning-away", cleaningAway);
@@ -2711,7 +2717,7 @@ Notes: ${notes || "(none)"}`;
         setTab,
         setViewDate
       }
-    ), tab === "ruby" && /* @__PURE__ */ React.createElement(RubyTab, { today, rubyLog, setRubyLog, rubyEquip, setRubyEquip }), tab === "weight" && /* @__PURE__ */ React.createElement(WeightTab, { logs: weightLogs, setLogs: setWeightLogs, segmentalMuscleLogs, setSegmentalMuscleLogs, weightGoal, setWeightGoal }), tab === "fitness" && /* @__PURE__ */ React.createElement(
+    ), tab === "ruby" && /* @__PURE__ */ React.createElement(RubyTab, { today, rubyLog, setRubyLog, rubyEquip, setRubyEquip, rubyWeights, setRubyWeights }), tab === "weight" && /* @__PURE__ */ React.createElement(WeightTab, { logs: weightLogs, setLogs: setWeightLogs, segmentalMuscleLogs, setSegmentalMuscleLogs, weightGoal, setWeightGoal }), tab === "fitness" && /* @__PURE__ */ React.createElement(
       FitnessTab,
       {
         settings: fitnessSettings,
@@ -3707,23 +3713,6 @@ Notes: ${notes || "(none)"}`;
     "Later: balance disc or firm cushion",
     "Optional, for scent pairing: small tin with holes, cotton buds, one scent"
   ];
-  var RUBY_REFS_NOTE = "Peer-reviewed studies. Some links go to the full text, others to an abstract or repository page; where author names did not appear in the source I opened, the study is listed by title. (The links did not come through when this was pasted, so only the source names are shown.)";
-  var RUBY_REFS = [
-    "Kealy RD et al. (2000). Evaluation of the effect of limited food consumption on radiographic evidence of osteoarthritis in dogs. JAVMA. PubMed",
-    "Smith GK, Paster ER, Powers MY, Lawler DF, Biery DN, Shofer FS, McKelvie PJ, Kealy RD (2006). Lifelong diet restriction and radiographic evidence of osteoarthritis of the hip joint in dogs. JAVMA 229(5). PDF",
-    "Marshall WG, Hazewinkel HAW, Mullen D, De Meyer G, Baert K, Carmichael S (2010). The effect of weight loss on lameness in obese dogs with osteoarthritis. Veterinary Research Communications 34(3):241 to 253. PMC",
-    "Ellis RG, Rankin JW, Hutchinson JR (2018). Limb kinematics, kinetics and muscle dynamics during the sit-to-stand transition in greyhounds. Frontiers in Bioengineering and Biotechnology 6:162. Frontiers",
-    "Clarke K, Terry J, Blake S, Ferro de Godoy R. Kinematics and kinetics of dogs walking over increasing heights of cavaletti exercise. PMC",
-    "Kinematic motion analysis of the joints of the forelimbs and hind limbs of dogs during walking exercise regimens (2010). American Journal of Veterinary Research 71(7):734 to 740. PubMed",
-    "Blake CA, Looney AL, Merrill TD (2024). The impact of cavaletti height on dogs\u2019 walking speed and its implications for ground reaction forces. Frontiers in Veterinary Science 11:1419206. Frontiers",
-    "Greyhound EMG study of longissimus and gluteus medius activity during incline and decline walking and trotting. PMC",
-    "Duranton C, Horowitz A (2019). Let me sniff! Nosework induces positive judgment bias in pet dogs. Applied Animal Behaviour Science. Purdue Canine Welfare summary page",
-    "Chan K, Arellano C, Horowitz A (2023). Here puppy, chew on this: short-term provision of toys does not improve welfare in companion dogs. Animals. DOAJ",
-    "Rothkoff L, Feng L, Byosiere S-E (2024). Contrafreeloading in pet dogs. Scientific Reports. Nature",
-    "Hall EJ, Carter AJ, O\u2019Neill DG (2020). Dogs don\u2019t die just in hot cars: exertional heat-related illness (heatstroke) is a greater threat to UK dogs. Animals 10:1324. RVC repository",
-    "Uccheddu S, Ronconi L, Albertini M, Coren S, Da Gra\xE7a Pereira G, De Cataldo L, Haverbeke A, Mills DS, Pierantoni L, Riemer S, Testoni I, Pirrone F (2022). Domestic dogs (Canis familiaris) grieve over the loss of a conspecific. Scientific Reports 12:1920. PMC"
-  ];
-  var RUBY_WEB_REF = "Phys.org (2020). Risk factors for heatstroke in UK dogs: news summary of Hall et al., Scientific Reports. Phys.org";
   function RubySection({ title, children, startOpen }) {
     const [open, setOpen] = useState(!!startOpen);
     return /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement("button", { onClick: () => setOpen(!open), style: { background: "none", border: "none", padding: 0, width: "100%", textAlign: "left", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", color: COLORS.ink } }, /* @__PURE__ */ React.createElement(SectionTitle, null, title), /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft, fontSize: 13 } }, open ? "\u25BE" : "\u25B8")), open && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.ink, lineHeight: 1.5, marginTop: 6 } }, children));
@@ -3731,7 +3720,30 @@ Notes: ${notes || "(none)"}`;
   function RubyList({ items, numbered }) {
     return /* @__PURE__ */ React.createElement("div", null, items.map((t, i) => /* @__PURE__ */ React.createElement("div", { key: i, style: { display: "flex", gap: 8, padding: "3px 0" } }, /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft, flexShrink: 0, minWidth: 16 } }, numbered ? `${i + 1}.` : "\u2022"), /* @__PURE__ */ React.createElement("span", null, t))));
   }
-  function RubyTab({ today, rubyLog, setRubyLog, rubyEquip, setRubyEquip }) {
+  var RUBY_START_KG = 30;
+  var RUBY_GOAL_KG = 27;
+  function RubyWeightCard({ today, rubyWeights, setRubyWeights }) {
+    const [wDate, setWDate] = useState(today);
+    const [wKg, setWKg] = useState("");
+    const sorted = [...rubyWeights].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+    const latest = sorted[0];
+    const add = () => {
+      const kg = parseFloat(wKg);
+      if (!wDate || isNaN(kg) || kg <= 0) return;
+      const rest = rubyWeights.filter((w) => w.date !== wDate);
+      setRubyWeights([...rest, { id: `rw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date: wDate, kg: Math.round(kg * 10) / 10 }]);
+      setWKg("");
+    };
+    const toGo = latest ? Math.round((latest.kg - RUBY_GOAL_KG) * 10) / 10 : null;
+    const lost = latest ? Math.round((RUBY_START_KG - latest.kg) * 10) / 10 : null;
+    const pct = latest ? Math.max(0, Math.min(100, Math.round((RUBY_START_KG - latest.kg) / (RUBY_START_KG - RUBY_GOAL_KG) * 100))) : 0;
+    return /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, null, "Ruby\u2019s weight"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: COLORS.inkSoft, marginBottom: 6 } }, "Goal: ", RUBY_GOAL_KG, " kg, from ", RUBY_START_KG, " kg."), latest ? /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: COLORS.ink } }, "Latest ", /* @__PURE__ */ React.createElement("b", null, latest.kg, " kg"), " on ", fmtDate(latest.date), ".", " ", toGo > 0 ? `${toGo} kg to go.` : "At or under goal.", lost !== 0 && ` ${lost > 0 ? `Down ${lost} kg` : `Up ${-lost} kg`} from ${RUBY_START_KG} kg.`), /* @__PURE__ */ React.createElement("div", { style: { height: 8, background: COLORS.line, borderRadius: 4, marginTop: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${pct}%`, height: 8, background: COLORS.green, borderRadius: 4 } })), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: COLORS.inkSoft, marginTop: 2 } }, pct, "% of the way to ", RUBY_GOAL_KG, " kg")) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.inkSoft, marginBottom: 8 } }, "No weigh-ins yet."), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("input", { type: "date", value: wDate, onChange: (e) => setWDate(e.target.value), style: { fontSize: 14, padding: "6px 8px", border: `1px solid ${COLORS.line}`, borderRadius: 6 } }), /* @__PURE__ */ React.createElement("input", { type: "number", inputMode: "decimal", step: "0.1", placeholder: "kg", value: wKg, onChange: (e) => setWKg(e.target.value), style: { width: 70, fontSize: 14, padding: "6px 8px", border: `1px solid ${COLORS.line}`, borderRadius: 6 } }), /* @__PURE__ */ React.createElement("button", { onClick: add, style: { background: COLORS.green, color: "#fff", border: "none", borderRadius: 6, padding: "7px 12px", fontSize: 13, cursor: "pointer" } }, "Add weigh-in")), sorted.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, sorted.map((w, i) => {
+      const prev = sorted[i + 1];
+      const diff = prev ? Math.round((w.kg - prev.kg) * 10) / 10 : null;
+      return /* @__PURE__ */ React.createElement("div", { key: w.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 0", borderTop: `1px solid ${COLORS.line}`, fontSize: 13.5 } }, /* @__PURE__ */ React.createElement("span", null, fmtDate(w.date)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, w.kg, " kg"), diff !== null && diff !== 0 && /* @__PURE__ */ React.createElement("span", { style: { color: diff < 0 ? COLORS.green : COLORS.danger, marginLeft: 6, fontSize: 12 } }, diff > 0 ? "+" : "", diff)), /* @__PURE__ */ React.createElement("button", { onClick: () => setRubyWeights(rubyWeights.filter((x) => x.id !== w.id)), style: { background: "none", border: "none", color: COLORS.danger, cursor: "pointer", fontSize: 14 } }, "\u2715"));
+    })));
+  }
+  function RubyTab({ today, rubyLog, setRubyLog, rubyEquip, setRubyEquip, rubyWeights, setRubyWeights }) {
     const plan = rubyPlanFor(today);
     const log = rubyLog[today] || {};
     const toggle = (k) => setRubyLog({ ...rubyLog, [today]: { ...log, [k]: !log[k] } });
@@ -3740,7 +3752,7 @@ Notes: ${notes || "(none)"}`;
     return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, null, "Ruby\u2019s daily enrichment and conditioning plan"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: COLORS.inkSoft, marginBottom: 6 } }, "Prepared Saturday 19 December 2026, 9:08 am ACDT."), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.ink, lineHeight: 1.5 } }, RUBY_INTRO)), /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(SectionTitle, null, "Today (", RUBY_DAY_NAMES[dayOfWeekISO(today)], ")"), plan ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Check, { checked: !!log.s1, onChange: () => toggle("s1"), label: `Session 1: ${plan.s1}`, sub: "10 min, straight after the morning walk" }), /* @__PURE__ */ React.createElement(Check, { checked: !!log.s2, onChange: () => toggle("s2"), label: `Session 2 (optional): ${plan.s2}`, sub: "10 min, anytime indoors" })) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.inkSoft } }, "The plan starts on Sat 19 Dec 2026."), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: COLORS.inkSoft, marginTop: 8 } }, "Last 7 days:", " ", days.map((d) => {
       const l = rubyLog[d] || {};
       return /* @__PURE__ */ React.createElement("span", { key: d, style: { marginRight: 8 } }, RUBY_DAY_NAMES[dayOfWeekISO(d)].slice(0, 3), " ", l.s1 ? "S1\u2713" : "S1\xB7", " ", l.s2 ? "S2\u2713" : "S2\xB7");
-    }))), /* @__PURE__ */ React.createElement(RubySection, { title: "Ground rules for Ruby", startOpen: true }, RUBY_RULES.map(([h, t]) => /* @__PURE__ */ React.createElement("div", { key: h, style: { padding: "3px 0" } }, /* @__PURE__ */ React.createElement("b", null, h), " ", t))), /* @__PURE__ */ React.createElement(RubySection, { title: "Daily schedule" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_SCHEDULE_NOTE), RUBY_SCHEDULE.map(([when, what, time]) => /* @__PURE__ */ React.createElement("div", { key: when, style: { padding: "5px 0", borderTop: `1px solid ${COLORS.line}` } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, when), /* @__PURE__ */ React.createElement("div", null, what), /* @__PURE__ */ React.createElement("div", { style: { color: COLORS.inkSoft, fontSize: 12.5 } }, "Your time: ", time))), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, RUBY_HOT_NOTE)), /* @__PURE__ */ React.createElement(RubySection, { title: "Session 1: body conditioning (10 minutes)" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_S1_INTRO), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, "Strength day (Mon, Wed, Fri)"), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_STRENGTH, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, margin: "10px 0 4px" } }, "Balance and mobility day (Tue, Thu, Sat)"), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_BALANCE, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, RUBY_S1_FOOT)), /* @__PURE__ */ React.createElement(RubySection, { title: "Session 2: brain games and nosework (optional, 10 minutes)" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_S2_INTRO), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, RUBY_NOSEWORK_NOTE), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_NOSEWORK, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, margin: "10px 0 4px" } }, "Other brain games to rotate:"), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_GAMES })), /* @__PURE__ */ React.createElement(RubySection, { title: "Weekly rotation" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_ROTATION_NOTE), [1, 2, 3, 4, 5, 6, 0].map((dw) => /* @__PURE__ */ React.createElement("div", { key: dw, style: { padding: "5px 0", borderTop: `1px solid ${COLORS.line}`, fontWeight: dayOfWeekISO(today) === dw ? 700 : 400 } }, RUBY_DAY_NAMES[dw], ": Session 1 ", RUBY_WEEK[dw].s1, ". Session 2, optional: ", RUBY_WEEK[dw].s2, "."))), /* @__PURE__ */ React.createElement(RubySection, { title: "Heat, stop signs and the next few weeks" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 6 } }, RUBY_HEAT_INTRO), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_HEAT }), /* @__PURE__ */ React.createElement("div", { style: { margin: "10px 0 4px" } }, RUBY_STOP_INTRO), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_STOP }), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10 } }, RUBY_WEEKS_NOTE)), /* @__PURE__ */ React.createElement(RubySection, { title: "Equipment" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 6 } }, "Most of this is already in the house or costs very little."), RUBY_EQUIP.map((t, i) => /* @__PURE__ */ React.createElement(Check, { key: i, checked: !!rubyEquip[i], onChange: () => setRubyEquip({ ...rubyEquip, [i]: !rubyEquip[i] }), label: t }))), /* @__PURE__ */ React.createElement(RubySection, { title: "References" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 6 } }, RUBY_REFS_NOTE), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_REFS, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { margin: "10px 0 4px", fontWeight: 700 } }, "Web sources (not peer-reviewed):"), /* @__PURE__ */ React.createElement(RubyList, { items: [RUBY_WEB_REF] })));
+    }))), /* @__PURE__ */ React.createElement(RubyWeightCard, { today, rubyWeights, setRubyWeights }), /* @__PURE__ */ React.createElement(RubySection, { title: "Ground rules for Ruby", startOpen: true }, RUBY_RULES.map(([h, t]) => /* @__PURE__ */ React.createElement("div", { key: h, style: { padding: "3px 0" } }, /* @__PURE__ */ React.createElement("b", null, h), " ", t))), /* @__PURE__ */ React.createElement(RubySection, { title: "Daily schedule" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_SCHEDULE_NOTE), RUBY_SCHEDULE.map(([when, what, time]) => /* @__PURE__ */ React.createElement("div", { key: when, style: { padding: "5px 0", borderTop: `1px solid ${COLORS.line}` } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, when), /* @__PURE__ */ React.createElement("div", null, what), /* @__PURE__ */ React.createElement("div", { style: { color: COLORS.inkSoft, fontSize: 12.5 } }, "Your time: ", time))), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, RUBY_HOT_NOTE)), /* @__PURE__ */ React.createElement(RubySection, { title: "Session 1: body conditioning (10 minutes)" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_S1_INTRO), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, "Strength day (Mon, Wed, Fri)"), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_STRENGTH, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, margin: "10px 0 4px" } }, "Balance and mobility day (Tue, Thu, Sat)"), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_BALANCE, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, RUBY_S1_FOOT)), /* @__PURE__ */ React.createElement(RubySection, { title: "Session 2: brain games and nosework (optional, 10 minutes)" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_S2_INTRO), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, RUBY_NOSEWORK_NOTE), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_NOSEWORK, numbered: true }), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, margin: "10px 0 4px" } }, "Other brain games to rotate:"), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_GAMES })), /* @__PURE__ */ React.createElement(RubySection, { title: "Weekly rotation" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8 } }, RUBY_ROTATION_NOTE), [1, 2, 3, 4, 5, 6, 0].map((dw) => /* @__PURE__ */ React.createElement("div", { key: dw, style: { padding: "5px 0", borderTop: `1px solid ${COLORS.line}`, fontWeight: dayOfWeekISO(today) === dw ? 700 : 400 } }, RUBY_DAY_NAMES[dw], ": Session 1 ", RUBY_WEEK[dw].s1, ". Session 2, optional: ", RUBY_WEEK[dw].s2, "."))), /* @__PURE__ */ React.createElement(RubySection, { title: "Heat, stop signs and the next few weeks" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 6 } }, RUBY_HEAT_INTRO), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_HEAT }), /* @__PURE__ */ React.createElement("div", { style: { margin: "10px 0 4px" } }, RUBY_STOP_INTRO), /* @__PURE__ */ React.createElement(RubyList, { items: RUBY_STOP }), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10 } }, RUBY_WEEKS_NOTE)), /* @__PURE__ */ React.createElement(RubySection, { title: "Equipment" }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 6 } }, "Most of this is already in the house or costs very little."), RUBY_EQUIP.map((t, i) => /* @__PURE__ */ React.createElement(Check, { key: i, checked: !!rubyEquip[i], onChange: () => setRubyEquip({ ...rubyEquip, [i]: !rubyEquip[i] }), label: t }))));
   }
   function RubyGlanceCard({ viewDate, today, rubyLog, setRubyLog, setTab }) {
     const plan = rubyPlanFor(viewDate);
