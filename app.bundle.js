@@ -1667,7 +1667,7 @@ Notes: ${notes || "(none)"}`;
       tx.onerror = () => reject(tx.error);
     }));
   }
-  var APP_VERSION = "52 (19 Dec 2026: move to the Pilates block from Mon 21 Dec, Nell Hoess from Level 5A; yoga stretch rotation)";
+  var APP_VERSION = "53 (19 Dec 2026: Ruby cookie stretches and cavaletti poles in full detail)";
   var CLEANING_GROUT_MONTHS = [2, 5, 8, 11];
   var CLEANING_NON_GROUT_MONTHS = [1, 3, 4, 6, 7, 9, 10, 12];
   var cleanNth = (dow, from, to, extra = {}) => ({ type: "nth", dow, from, to, ...extra });
@@ -3742,7 +3742,7 @@ Notes: ${notes || "(none)"}`;
   var RUBY_HOT_NOTE = "In hot weather, do Session 1 indoors on a non-slip surface, or swap it for a Session 2 brain game.";
   var RUBY_S1_INTRO = "Two 10 minute routines, alternated day to day, done straight after the morning walk on grass or a non-slip mat, with a kibble per rep. Evidence note: there is good peer-reviewed data on how these exercises move joints and work muscles in healthy dogs, but very little on whether they prevent joint disease in a sound dog. [Inference] The case for them is that stronger hindquarters and core support the hips and spine, which is standard rehabilitation reasoning rather than a tested outcome.";
   var RUBY_STRENGTH = [
-    "Cookie stretches, 1 minute. Lure her nose to each hip, to her chest and between her front legs; hold 3 seconds each.",
+    "Cookie stretches, 1 minute. Full steps under the balance day below.",
     "Sit-to-stand, 2 minutes. 8 to 10 square sits (both hips tucked, not rolled onto one hip). Standing from a sit takes the hindlimb joints through near-full range under high muscle activation (Ellis et al. 2018).",
     "Cavaletti poles, 2 minutes. 4 to 6 poles, 4 slow passes. Start on the ground, then raise to about hock height: in one study hock-height poles increased range of motion at all joints without increasing limb forces (Clarke et al.), and walking over low obstacles increased elbow, carpal, stifle and tarsal flexion compared with flat walking (AJVR 2010). [Unverified] Pole spacing is often set near the dog\u2019s height at the withers; adjust so she steps cleanly without trotting.",
     "Backing up, 2 minutes. Walk her backwards 2 to 3 metres along a hallway, 3 reps. [Unverified] Common in canine rehab for hindlimb loading; I found no peer-reviewed study measuring it.",
@@ -3750,8 +3750,22 @@ Notes: ${notes || "(none)"}`;
     "Cookie stretches again, 1 minute."
   ];
   var RUBY_BALANCE = [
-    "Cookie stretches, 1 minute.",
-    "Cavaletti poles, 3 minutes, including some passes on a slight curve.",
+    { t: "Cookie stretches, 1 minute. [Unverified] A standard canine rehab exercise; the steps below are common practice, not taken from a study.", sub: [
+      "Set-up: Ruby standing square on a non-slip surface, you kneeling or sitting beside her. Hold one kibble firmly between finger and thumb so she has to nibble at it rather than grab it.",
+      "Nose to hip (side bend): start the kibble at her nose, then draw it slowly along her side towards her hip. Her head and neck should curve round while all four feet stay put. Hold 3 to 5 seconds, let her have the kibble. 3 each side.",
+      "If she steps round or spins to follow it, lure less far, or stand her alongside a couch or wall so her back end can\u2019t swing away, and lure towards you.",
+      "Nose to chest (upper back): draw the kibble from her nose straight down to her chest bone. Hold 3 to 5 seconds. 3 reps.",
+      "Nose between front legs (deeper spinal curve): draw the kibble down to the floor between her front feet, then slightly back towards her hind legs. Reward before she sits or lies down. 3 reps.",
+      "Keep everything slow. If she snatches, twists quickly or sits, the lure is moving too fast or too far."
+    ] },
+    { t: "Cavaletti poles, 3 minutes.", sub: [
+      "Equipment: 4 to 6 poles about 1 metre long (broom handles, PVC pipe or pool noodles) and supports to lift them (bricks or thick books). Poles should rest loosely on the supports so they roll off if she knocks them, never fixed in place.",
+      "Spacing: [Unverified] measure her natural walking stride rather than guessing. Walk her slowly across damp sand or wet grass, measure from one front paw print to the next print of the same paw. Set the poles that distance apart, then adjust by watching her.",
+      "Height: weeks 1 and 2 on the ground. Then about 5 cm. Then about her hock height (measure from the floor to the point of her hock).",
+      "Walking it: Ruby on lead, you walking beside her, not in front. Hold a kibble or your \u201Ctouch\u201D hand at her nose height to keep her head forward and her pace slow. The aim is one foot landing between each pair of poles, at a walk. Through the poles, turn, come back: that is 2 passes. 4 to 6 passes.",
+      "Curve (balance days): set the poles in a fan, closer together on the inside and wider on the outside, and walk her through the middle. Do equal passes in each direction so she bends both ways.",
+      "Reading her: if she trots or bounces, slow down and lower your hand. If she keeps knocking poles or takes two at once, the spacing is wrong; adjust it before raising the height. Change only one thing at a time."
+    ] },
     "Weight shifts, 2 minutes. Standing square, push gently sideways at hip or shoulder for 2 to 3 seconds so she braces, 5 each side. Later on a cushion or balance disc.",
     "Slow figure-eights around two chairs or cones, 2 minutes. Bends the spine both ways.",
     "Slow stairs, 2 minutes. Up your stairs on lead at a walk, 2 trips, down slowly. [Inference] Incline work raised back and gluteal muscle activity compared with flat ground in a greyhound EMG study."
@@ -3879,7 +3893,11 @@ Notes: ${notes || "(none)"}`;
     return /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement("button", { onClick: () => setOpen(!open), style: { background: "none", border: "none", padding: 0, width: "100%", textAlign: "left", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", color: COLORS.ink } }, /* @__PURE__ */ React.createElement(SectionTitle, null, title), /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft, fontSize: 13 } }, open ? "\u25BE" : "\u25B8")), open && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, color: COLORS.ink, lineHeight: 1.5, marginTop: 6 } }, children));
   }
   function RubyList({ items, numbered }) {
-    return /* @__PURE__ */ React.createElement("div", null, items.map((t, i) => /* @__PURE__ */ React.createElement("div", { key: i, style: { display: "flex", gap: 8, padding: "3px 0" } }, /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft, flexShrink: 0, minWidth: 16 } }, numbered ? `${i + 1}.` : "\u2022"), /* @__PURE__ */ React.createElement("span", null, t))));
+    return /* @__PURE__ */ React.createElement("div", null, items.map((it, i) => {
+      const t = typeof it === "string" ? it : it.t;
+      const sub = typeof it === "string" ? null : it.sub;
+      return /* @__PURE__ */ React.createElement("div", { key: i, style: { display: "flex", gap: 8, padding: "3px 0" } }, /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft, flexShrink: 0, minWidth: 16 } }, numbered ? `${i + 1}.` : "\u2022"), /* @__PURE__ */ React.createElement("span", { style: { flex: 1 } }, t, sub && sub.map((x, j) => /* @__PURE__ */ React.createElement("div", { key: j, style: { display: "flex", gap: 6, padding: "3px 0 0 4px" } }, /* @__PURE__ */ React.createElement("span", { style: { color: COLORS.inkSoft, flexShrink: 0 } }, "\u25E6"), /* @__PURE__ */ React.createElement("span", null, x)))));
+    }));
   }
   var RUBY_START_KG = 30;
   var RUBY_GOAL_KG = 27;
